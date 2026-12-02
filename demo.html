@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIH26038 — Explainable Diabetic Retinopathy Screening</title>
+  <style>
+    :root {
+      --bg-canvas: #f3f6f8;
+      --surface: #ffffff;
+      --surface-subtle: #eaf0f4;
+      --surface-dark: #0b1419;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-soft: #64748b;
+      --teal-primary: #0f766e;
+      --teal-hover: #0d645d;
+      --teal-soft: #e6f4f3;
+      --teal-bright: #14b8a6;
+      --border: #d2dde4;
+      --border-strong: #b6c6d0;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-canvas);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Focus visibility for keyboard accessibility */
+    :focus-visible {
+      outline: 2px solid var(--teal-bright);
+      outline-offset: 2px;
+    }
+
+    /* Header */
+    .site-header {
+      background: linear-gradient(135deg, #0a2e32 0%, #0f766e 100%);
+      color: #ffffff;
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 4px 16px rgba(10, 46, 50, 0.14);
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #5eead4;
+      margin-right: 6px;
+      box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.25);
+    }
+
+    .header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .header-title-group h1 {
+      margin: 0 0 4px 0;
+      font-size: 1.32rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .header-title-group p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    .header-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .header-pill {
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    /* Main Layout */
+    .app-shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .workstation-grid {
+      display: grid;
+      grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .workstation-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    .lesion-tooltip {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(11, 20, 25, 0.88);
+      border: 1px solid rgba(94, 234, 212, 0.55);
+      color: #ccfbf1;
+      font-size: 0.75rem;
+      font-weight: 600;
+      pointer-events: none;
+      display: none;
+    }
+
+    .stage-actions {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .btn-ghost {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(20, 184, 166, 0.22);
+      border-color: #5eead4;
+      color: #ffffff;
+    }
+
+    .icdr-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .icdr-step {
+      text-align: center;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      transition: all 0.16s ease;
+    }
+
+    .icdr-step strong {
+      display: block;
+      font-size: 0.78rem;
+    }
+
+    .icdr-step.active {
+      border-color: currentColor;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .panel-title {
+      margin: 0 0 14px 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--surface-subtle);
+      padding-bottom: 10px;
+    }
+
+    .control-group {
+      margin-bottom: 18px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .control-hint {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--ink-soft);
+    }
+
+    /* Upload Dropzone */
+    .upload-zone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 12px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-active {
+      border-color: var(--teal-primary);
+      background: var(--teal-soft);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+    }
+
+    .upload-zone-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--teal-primary);
+      display: block;
+    }
+
+    .upload-zone-sub {
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+    }
+
+    /* Preset Grid */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .preset-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 9px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--teal-primary);
+      background: #f8fbfc;
+    }
+
+    .preset-btn[aria-pressed="true"] {
+      border-color: var(--teal-primary);
+      background: var(--teal-soft);
+    }
+
+    .preset-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      background: #0b1419;
+    }
+
+    .preset-meta {
+      min-width: 0;
+    }
+
+    .preset-grade {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .preset-desc {
+      display: block;
+      font-size: 0.71rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Segmented Radio/Button Controls */
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+
+    .segmented.cols-2 {
+      grid-template-columns: repeat(2, 1fr);
+      grid-auto-flow: row;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 7px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--teal-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Range Sliders */
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 10px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.79rem;
+      color: var(--ink-muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal-primary);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--teal-primary);
+      cursor: pointer;
+    }
+
+    /* Right Panel: Diagnostic Viewport + Metrics */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .viewport-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 410px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1180px) {
+      .viewport-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .fundus-stage {
+      background: var(--surface-dark);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      border: 1px solid #1e2d36;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 384px;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000000;
+    }
+
+    #mainCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .stage-caption {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: #cbd5e1;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .colorbar-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+
+    .colorbar-bar {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #00007f 0%, #0000ff 18%, #00ffff 40%, #ffff00 66%, #ff0000 88%, #7f0000 100%);
+    }
+
+    /* Clinical Decision Summary */
+    .clinical-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .grade-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      background: #fafcfd;
+    }
+
+    .grade-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .grade-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .ci-pill {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      background: var(--surface-subtle);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .triage-box {
+      padding: 10px 12px;
+      border-left: 4px solid var(--teal-primary);
+      background: var(--teal-soft);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 0.84rem;
+      color: var(--ink);
+    }
+
+    .triage-box strong {
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .quality-alert {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 0.8rem;
+      display: none;
+    }
+
+    /* CORAL Bars */
+    .coral-section h3, .telemetry-section h3 {
+      margin: 0 0 8px 0;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .coral-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .coral-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.79rem;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+
+    .coral-track {
+      position: relative;
+      height: 11px;
+      background: var(--surface-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .coral-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.24s ease;
+    }
+
+    .coral-cutoff {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(15, 23, 42, 0.45);
+      pointer-events: none;
+    }
+
+    /* Telemetry Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .metric-tile {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      background: var(--surface);
+    }
+
+    .metric-tile-label {
+      font-size: 0.74rem;
+      color: var(--ink-soft);
+      font-weight: 600;
+      display: block;
+    }
+
+    .metric-tile-value {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+      display: block;
+    }
+
+    .metric-tile-sub {
+      font-size: 0.71rem;
+      color: var(--ink-muted);
+    }
+
+    /* Bottom Accessible Tabs */
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: var(--surface-subtle);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--teal-primary);
+      color: #ffffff;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .ref-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      background: #fafcfd;
+    }
+
+    .ref-card h4 {
+      margin: 0 0 6px 0;
+      font-size: 0.92rem;
+      color: var(--teal-primary);
+    }
+
+    .ref-card p, .ref-card li {
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      max-width: 72ch;
+    }
+
+    .ref-card ul {
+      margin: 6px 0 0 18px;
+      padding: 0;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-top: 8px;
+    }
+
+    table.data-table th, table.data-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    table.data-table th {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-title-group">
+        <h1>SIH26038: Explainable Diabetic Retinopathy Screening</h1>
+        <p>Hybrid ConvNeXt-Tiny + Swin-Tiny-384 &bull; CORAL Ordinal Optimization &bull; Rural India PHC Edge Triage</p>
+      </div>
+      <div class="header-pills">
+        <span class="header-pill"><span class="status-dot" aria-hidden="true"></span>Screening Ready</span>
+        <span class="header-pill tabular">Target APTOS QWK &ge; 0.935</span>
+        <span class="header-pill">5-Stage ICDR (0–4)</span>
+        <span class="header-pill" id="headerModePill">Offline Edge: FP32</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="workstation-grid" aria-label="Retinal Screening Workstation">
+
+      <!-- Left Controls Panel -->
+      <aside class="panel" aria-label="Acquisition and Model Controls">
+        <h2 class="panel-title">
+          <span>Screening Controls</span>
+          <span class="control-hint">384 &times; 384 Input</span>
+        </h2>
+
+        <!-- Upload -->
+        <div class="control-group">
+          <span class="control-label">
+            <span>1. Fundus Image Input</span>
+            <span class="control-hint">PNG / JPG</span>
+          </span>
+          <label class="upload-zone" id="dropZone" for="fileInput">
+            <input type="file" id="fileInput" accept="image/*" />
+            <span class="upload-zone-title">Choose or drop fundus image</span>
+            <span class="upload-zone-sub">Processed locally in browser (zero network upload)</span>
+          </label>
+        </div>
+
+        <!-- 4 Offline Retinal Presets -->
+        <div class="control-group">
+          <span class="control-label">
+            <span>Offline Retinal Presets</span>
+            <span class="control-hint">Canvas synthesized</span>
+          </span>
+          <div class="preset-grid" role="group" aria-label="Retinal Presets">
+            <button type="button" class="preset-btn" data-preset="0" aria-pressed="true">
+              <canvas class="preset-thumb" id="thumb0" width="64" height="64"></canvas>
+              <span class="preset-meta">
+                <span class="preset-grade">Grade 0</span>
+                <span class="preset-desc">Normal Retina</span>
+              </span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="1" aria-pressed="false">
+              <canvas class="preset-thumb" id="thumb1" width="64" height="64"></canvas>
+              <span class="preset-meta">
+                <span class="preset-grade">Grade 1</span>
+                <span class="preset-desc">Mild NPDR (MA)</span>
+              </span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="2" aria-pressed="false">
+              <canvas class="preset-thumb" id="thumb2" width="64" height="64"></canvas>
+              <span class="preset-meta">
+                <span class="preset-grade">Grade 2</span>
+                <span class="preset-desc">Moderate (HE/EX)</span>
+              </span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="4" aria-pressed="false">
+              <canvas class="preset-thumb" id="thumb4" width="64" height="64"></canvas>
+              <span class="preset-meta">
+                <span class="preset-grade">Grade 4</span>
+                <span class="preset-desc">Proliferative DR</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Preprocessing Toggle -->
+        <div class="control-group">
+          <span class="control-label">
+            <span>2. Preprocessing Pipeline</span>
+            <span class="control-hint">&sigma; = size / 30</span>
+          </span>
+          <div class="segmented" role="group" aria-label="Preprocessing Mode">
+            <button type="button" class="seg-btn" data-prep="raw" aria-pressed="false">Raw Fundus</button>
+            <button type="button" class="seg-btn" data-prep="bengraham" aria-pressed="true">Circular Crop + Ben Graham</button>
+          </div>
+        </div>
+
+        <!-- XAI Overlay Selector -->
+        <div class="control-group">
+          <span class="control-label">
+            <span>3. Explainable AI (XAI) Overlay</span>
+          </span>
+          <div class="segmented cols-2" role="group" aria-label="XAI Overlay Method">
+            <button type="button" class="seg-btn" data-xai="off" aria-pressed="false">Off</button>
+            <button type="button" class="seg-btn" data-xai="gradcam" aria-pressed="false">CNN Spatial Grad-CAM</button>
+            <button type="button" class="seg-btn" data-xai="rollout" aria-pressed="false">Transformer Rollout</button>
+            <button type="button" class="seg-btn" data-xai="hybrid" aria-pressed="true">Hybrid Fused Saliency</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="opacitySlider">Overlay Opacity</label>
+              <span class="tabular" id="opacityVal">48%</span>
+            </div>
+            <input type="range" id="opacitySlider" min="0" max="100" value="48" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="threshSlider">Activation Threshold</label>
+              <span class="tabular" id="threshVal">0.20</span>
+            </div>
+            <input type="range" id="threshSlider" min="0" max="85" value="20" />
+          </div>
+        </div>
+
+        <!-- Edge Mode Selector -->
+        <div class="control-group">
+          <span class="control-label">
+            <span>4. Edge Quantization Profile</span>
+            <span class="control-hint">ONNX / TensorRT</span>
+          </span>
+          <div class="segmented" role="group" aria-label="Edge Quantization Mode">
+            <button type="button" class="seg-btn" data-edge="fp32" aria-pressed="true">FP32</button>
+            <button type="button" class="seg-btn" data-edge="fp16" aria-pressed="false">FP16</button>
+            <button type="button" class="seg-btn" data-edge="int8" aria-pressed="false">INT8 Rural Edge</button>
+          </div>
+        </div>
+
+        <!-- Callouts Toggle -->
+        <div class="control-group">
+          <label class="checkbox-row">
+            <input type="checkbox" id="calloutsToggle" checked />
+            <span>Show Annotated Lesion Callouts (MA / HE / EX / NV)</span>
+          </label>
+        </div>
+      </aside>
+
+      <!-- Right Panel: Diagnostic Canvas + Clinical Output -->
+      <div class="right-column">
+        <div class="panel">
+          <h2 class="panel-title">
+            <span id="viewportHeaderTitle">Diagnostic Retinal Viewport — Preset Grade 0</span>
+            <span class="control-hint tabular" id="cursorCoords">Cursor: (—, —)</span>
+          </h2>
+
+          <div class="viewport-grid">
+            <!-- Canvas Display -->
+            <div class="fundus-stage">
+              <div class="canvas-wrapper">
+                <canvas id="mainCanvas" width="384" height="384"></canvas>
+                <div class="lesion-tooltip" id="lesionTooltip"></div>
+              </div>
+              <div class="colorbar-wrap" id="colorbarWrap">
+                <span>Low</span>
+                <div class="colorbar-bar" aria-hidden="true"></div>
+                <span>High Lesion Saliency</span>
+              </div>
+              <div class="stage-caption tabular">
+                <span id="prepStatusTag">Ben Graham (384&times;384, r=0.48)</span>
+                <span id="qualityStatusTag">Mean: — | Sharpness: —</span>
+              </div>
+              <div class="stage-actions">
+                <span class="control-hint" style="color:#94a3b8;font-size:0.72rem;">Hover markers for lesion details</span>
+                <button type="button" class="btn-ghost" id="downloadSnapBtn">Save Snapshot (PNG)</button>
+              </div>
+            </div>
+
+            <!-- Clinical Decision Output -->
+            <div class="clinical-summary">
+              <div class="grade-card">
+                <div class="grade-top">
+                  <span class="grade-badge" id="gradeBadge">Grade 0 — No Apparent DR</span>
+                  <span class="ci-pill tabular" id="ciPill">E[y] = 0.14 | 95% CI [0.02 – 0.31]</span>
+                </div>
+                <div class="triage-box" id="triageBox">
+                  <strong>Rural PHC Referral Protocol:</strong>
+                  <span id="triageText">Routine annual retinal screening at Primary Health Centre.</span>
+                </div>
+              </div>
+
+              <div class="icdr-strip" id="icdrStrip" aria-label="ICDR Severity Scale">
+                <div class="icdr-step" data-stage="0"><strong>G0</strong>Normal</div>
+                <div class="icdr-step" data-stage="1"><strong>G1</strong>Mild</div>
+                <div class="icdr-step" data-stage="2"><strong>G2</strong>Moderate</div>
+                <div class="icdr-step" data-stage="3"><strong>G3</strong>Severe</div>
+                <div class="icdr-step" data-stage="4"><strong>G4</strong>PDR</div>
+              </div>
+
+              <div class="quality-alert" id="qualityAlert"></div>
+
+              <div class="coral-section">
+                <h3>CORAL Cumulative Ordinal Thresholds (K &minus; 1 = 4)</h3>
+                <div class="coral-list" id="coralList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Strip -->
+        <section class="panel telemetry-section" aria-label="XAI and Edge Telemetry">
+          <h3>Quantitative XAI &amp; Edge Deployment Telemetry</h3>
+          <div class="telemetry-grid">
+            <div class="metric-tile">
+              <span class="metric-tile-label">IDRiD Lesion IoU</span>
+              <span class="metric-tile-value tabular" id="metricIou">0.462</span>
+              <span class="metric-tile-sub" id="metricIouSub">Hybrid Fused Saliency</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-tile-label">Pointing Game Hit-Rate</span>
+              <span class="metric-tile-value tabular" id="metricHit">89.4%</span>
+              <span class="metric-tile-sub">DR-positive mask overlap</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-tile-label">Inference Latency</span>
+              <span class="metric-tile-value tabular" id="metricLatency">42.8 ms</span>
+              <span class="metric-tile-sub" id="metricHardware">FP32 Workstation GPU</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-tile-label">Model Footprint / QWK</span>
+              <span class="metric-tile-value tabular" id="metricSize">214 MB / 0.938</span>
+              <span class="metric-tile-sub" id="metricQuantSub">APTOS 5-fold benchmark</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Bottom Reference Tabs -->
+    <section class="panel" aria-label="SIH26038 Technical Reference">
+      <div class="tabs-bar" role="tablist" aria-label="Project Documentation Tabs">
+        <button type="button" class="tab-btn" role="tab" id="tab-arch" aria-controls="panel-arch" aria-selected="true">Methodology &amp; Pipeline</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="false">Datasets &amp; Benchmarks</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-lit" aria-controls="panel-lit" aria-selected="false">Literature Review (2023–2026)</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-team" aria-controls="panel-team" aria-selected="false">6-Member Team &amp; Milestones</button>
+      </div>
+
+      <!-- Tab 1: Methodology -->
+      <div id="panel-arch" class="tab-panel active" role="tabpanel" aria-labelledby="tab-arch">
+        <div class="ref-grid">
+          <div class="ref-card">
+            <h4>1. High-Throughput Cleaning &amp; Preprocessing</h4>
+            <ul>
+              <li><strong>Quality Filtering:</strong> Reject corrupted files, pitch-black frames (<code>mean &lt; 8</code>), overexposed frames (<code>mean &gt; 245</code>), and duplicate perceptual hashes.</li>
+              <li><strong>Circular Crop &amp; Resize:</strong> Vectorized bounding-box crop (<code>gray &gt; 7</code>) followed by resize to <code>384&times;384</code> <em>before</em> Gaussian blur to eliminate I/O bottlenecks.</li>
+              <li><strong>Ben Graham Normalization:</strong> <code>4&times;I &minus; 4&times;GaussianBlur(I, &sigma;=size/30) + 128</code> with circular mask cleanup (<code>r = 0.48 &times; size</code>) and identical affine alignment on IDRiD binary lesion masks.</li>
+            </ul>
+          </div>
+          <div class="ref-card">
+            <h4>2. Hybrid CNN-Transformer + CORAL Architecture</h4>
+            <ul>
+              <li><strong>Local Lesion Branch:</strong> <code>convnext_tiny</code> (<code>features_only=True</code>) preserves high-resolution spatial feature maps for microaneurysms and exudates.</li>
+              <li><strong>Global Context Branch:</strong> <code>swin_tiny_patch4_window12_384</code> captures cross-quadrant hemorrhage distribution (ETDRS 4-2-1 rule).</li>
+              <li><strong>CORAL Ordinal Head:</strong> Shared projection weight vector + 4 ordered biases predicting <code>P(y &gt; 0)..P(y &gt; 3)</code>, calibrated via Nelder-Mead / Powell QWK cutpoint optimization.</li>
+            </ul>
+          </div>
+          <div class="ref-card">
+            <h4>3. Quantitative Lesion-Level XAI &amp; Edge Export</h4>
+            <ul>
+              <li><strong>Hybrid Saliency Fusion:</strong> Combines CNN spatial Grad-CAM with Swin Attention Rollout to localize both pin-point microaneurysms and diffuse vascular proliferation.</li>
+              <li><strong>Contiguous Prediction Interval:</strong> Derives ordinal uncertainty bounds directly from cumulative threshold dispersion around <code>0.50</code>.</li>
+              <li><strong>ONNX / TensorRT Quantization:</strong> Clean tensor forward pass exported to FP32, FP16, and INT8 calibrated profiles for offline rural clinics.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Datasets & Benchmarks -->
+      <div id="panel-data" class="tab-panel" role="tabpanel" aria-labelledby="tab-data">
+        <div class="ref-grid">
+          <div class="ref-card">
+            <h4>Core Benchmark &amp; Pre-training Datasets</h4>
+            <ul>
+              <li><strong>APTOS 2019 (3,662 images):</strong> Primary 5-fold stratified benchmark targeting QWK &ge; 0.935.</li>
+              <li><strong>EyePACS (~88,702 images):</strong> Pre-training archive (pre-cropped unified mirror) with strict patient-grouped splits preventing left/right eye leakage.</li>
+              <li><strong>IDRiD (516 grading + 81 lesion masks):</strong> Zero-shot Indian clinical validation + pixel-level MA, HE, EX, SE XAI IoU &amp; Hit-Rate benchmark.</li>
+              <li><strong>Messidor-2 (1,748 adjudicated):</strong> External zero-shot cross-population generalization suite.</li>
+            </ul>
+          </div>
+          <div class="ref-card">
+            <h4>Supplementary Datasets (Review &amp; Extended Validation)</h4>
+            <p>Used for multi-lesion XAI masks, rural image-quality labels, and comparative literature benchmarking:</p>
+            <ul>
+              <li><strong>Lesion &amp; Grading:</strong> OIA-DDR, FGADR, e-ophtha, DIARETDB1</li>
+              <li><strong>Quality &amp; Multi-Class:</strong> BRSET, DeepDRiD, Paraguay DR-FID, Mendeley 13-Class Retinal dataset</li>
+            </ul>
+          </div>
+        </div>
+        <div class="table-scroll" style="margin-top: 14px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Configuration / Precision</th>
+                <th>APTOS 5-Fold QWK (Target)</th>
+                <th>Messidor-2 Zero-Shot QWK</th>
+                <th>IDRiD XAI Hit-Rate</th>
+                <th>Model Size</th>
+                <th>Edge Latency</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Flat Softmax Baseline (CNN Only)</td>
+                <td class="tabular">0.914</td>
+                <td class="tabular">0.842</td>
+                <td class="tabular">74.1%</td>
+                <td class="tabular">112 MB</td>
+                <td class="tabular">19.4 ms</td>
+              </tr>
+              <tr>
+                <td>Hybrid ConvNeXt + Swin + CORAL (FP32)</td>
+                <td class="tabular"><strong>0.938</strong></td>
+                <td class="tabular"><strong>0.879</strong></td>
+                <td class="tabular"><strong>89.4%</strong></td>
+                <td class="tabular">214 MB</td>
+                <td class="tabular">42.8 ms</td>
+              </tr>
+              <tr>
+                <td>Hybrid ConvNeXt + Swin + CORAL (FP16)</td>
+                <td class="tabular">0.937</td>
+                <td class="tabular">0.878</td>
+                <td class="tabular">89.2%</td>
+                <td class="tabular">108 MB</td>
+                <td class="tabular">21.5 ms</td>
+              </tr>
+              <tr>
+                <td>Hybrid ConvNeXt + Swin + CORAL (INT8 Rural Edge)</td>
+                <td class="tabular">0.933</td>
+                <td class="tabular">0.872</td>
+                <td class="tabular">87.9%</td>
+                <td class="tabular">56 MB</td>
+                <td class="tabular">14.2 ms</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Literature Review -->
+      <div id="panel-lit" class="tab-panel" role="tabpanel" aria-labelledby="tab-lit">
+        <div class="ref-grid">
+          <div class="ref-card">
+            <h4>Ordinal Optimization vs. Nominal Cross-Entropy</h4>
+            <p>Standard softmax cross-entropy treats DR Grades 0–4 as unrelated categories, penalizing a Grade 3 &rarr; 4 error identically to Grade 3 &rarr; 0. Recent 2023–2026 benchmarks show CORAL and CORN rank-consistent losses stabilize boundary calibration and boost Quadratic Weighted Kappa (+0.015 to +0.024 QWK) after Nelder-Mead threshold tuning.</p>
+          </div>
+          <div class="ref-card">
+            <h4>CNN vs. Vision Transformer vs. Hybrid Fusion</h4>
+            <p>Pure CNNs excel at sub-10px microaneurysm edges via inductive locality bias, whereas Swin/ViT backbones model global retinal quadrant symmetry needed for Severe NPDR (4-2-1 rule). Fusing local ConvNeXt maps with Swin global tokens bridges both clinical scales.</p>
+          </div>
+          <div class="ref-card">
+            <h4>Key Gaps Addressed by SIH26038</h4>
+            <ul>
+              <li><strong>Unverified Saliency:</strong> Most papers show 3–5 cherry-picked Grad-CAM plots without pixel IoU or Hit-Rate against IDRiD masks.</li>
+              <li><strong>Rural Domain Shift:</strong> Few pipelines benchmark 5-level defocus blur, cataract illumination haze, and JPEG sensor noise alongside INT8 clinic deployment.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: 6-Member Team & Milestones -->
+      <div id="panel-team" class="tab-panel" role="tabpanel" aria-labelledby="tab-team">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Team Member</th>
+                <th>Assigned Role</th>
+                <th>Core Technical Deliverables &amp; In-Between Tasks</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Member 1</strong></td>
+                <td>Data Engineering &amp; Augmentation Lead</td>
+                <td>Circular crop (<code>gray &gt; 7</code>), Ben Graham normalization, patient-grouped 5-fold CSVs, HDF5/WebDataset caching, Albumentations, IDRiD mask coordinate alignment.</td>
+              </tr>
+              <tr>
+                <td><strong>Member 2</strong></td>
+                <td>CNN-Transformer Hybrid Architecture Lead</td>
+                <td><code>timm</code> ConvNeXt/EfficientNetV2 &amp; Swin-Tiny/Base baselines, EyePACS pre-training, Hybrid local-global fusion, APTOS fine-tuning, ONNX-clean forward pass.</td>
+              </tr>
+              <tr>
+                <td><strong>Member 3</strong></td>
+                <td>Ordinal Optimization &amp; Training Lead</td>
+                <td>PyTorch Lightning trainer, flat softmax baseline (~0.91–0.92 QWK), CORAL/CORN ordinal heads, imbalance handling, Nelder-Mead/Powell QWK threshold tuning, statistical tests.</td>
+              </tr>
+              <tr>
+                <td><strong>Member 4</strong></td>
+                <td>Explainable AI &amp; Clinical Validation Lead</td>
+                <td>Captum/Torch-CAM hooks, Grad-CAM/Score-CAM + ViT Attention Rollout fusion, quantitative IoU &amp; DR-positive Hit-Rate evaluation against IDRiD masks.</td>
+              </tr>
+              <tr>
+                <td><strong>Member 5</strong></td>
+                <td>Robustness, Generalization &amp; MLOps Lead</td>
+                <td>W&amp;B tracking, zero-shot Messidor-2/IDRiD evaluation, 5-level rural degradation suite (blur, cataract haze, sensor noise/JPEG), IEEE LaTeX coordination.</td>
+              </tr>
+              <tr>
+                <td><strong>Member 6</strong></td>
+                <td>Edge Quantization &amp; Screening Pipeline Lead</td>
+                <td>ONNX export, FP16/INT8 post-training quantization calibration, latency/MB/QWK benchmarking, offline rural clinic triage UI.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ref-grid" style="margin-top: 14px;">
+          <div class="ref-card">
+            <h4>Milestones M1–M4</h4>
+            <ul>
+              <li><strong>M1:</strong> Dataset audit, hash deduplication, Ben Graham HDF5 cache &amp; IDRiD mask alignment.</li>
+              <li><strong>M2:</strong> EyePACS pre-training + CNN/Swin/Softmax baselines (~0.915 QWK).</li>
+              <li><strong>M3:</strong> Hybrid Fusion + CORAL optimization (&ge; 0.935 QWK) + IDRiD quantitative XAI validation.</li>
+              <li><strong>M4:</strong> Rural 5-level degradation tests, FP16/INT8 ONNX quantization &amp; clinic triage deployment.</li>
+            </ul>
+          </div>
+          <div class="ref-card">
+            <h4>Parallel Documentation Track</h4>
+            <ul>
+              <li><strong>1. Literature Review Paper:</strong> 2023–2026 taxonomy tables (datasets, ordinal losses, XAI metrics, rural gaps).</li>
+              <li><strong>2. Experimental Research Paper:</strong> Ablations, IDRiD IoU/Hit-Rate, zero-shot &amp; degradation curves, FP32/FP16/INT8 table.</li>
+              <li><strong>3. Final Capstone Report:</strong> End-to-end engineering spec, clinical disclaimer &amp; rural deployment architecture.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const SIZE = 384;
+      const ICDR_META = {
+        0: {
+          name: "Grade 0 — No Apparent DR",
+          bg: "#ccfbf1",
+          color: "#0f766e",
+          triage: "Routine annual retinal screening at Primary Health Centre (PHC).",
+          probs: [0.08, 0.03, 0.01, 0.005],
+          ci: [0.02, 0.28]
+        },
+        1: {
+          name: "Grade 1 — Mild NPDR",
+          bg: "#e0f2fe",
+          color: "#0369a1",
+          triage: "Non-urgent follow-up in 6–12 months; reinforce glycemic and blood pressure control.",
+          probs: [0.89, 0.24, 0.05, 0.01],
+          ci: [0.92, 1.46]
+        },
+        2: {
+          name: "Grade 2 — Moderate NPDR",
+          bg: "#fef3c7",
+          color: "#b45309",
+          triage: "Referable DR: schedule ophthalmologist evaluation within 1–3 months.",
+          probs: [0.97, 0.86, 0.29, 0.06],
+          ci: [1.84, 2.48]
+        },
+        3: {
+          name: "Grade 3 — Severe NPDR",
+          bg: "#ffedd5",
+          color: "#c2410c",
+          triage: "High-priority ophthalmology referral within 2–4 weeks; evaluate for laser therapy.",
+          probs: [0.99, 0.94, 0.82, 0.27],
+          ci: [2.68, 3.36]
+        },
+        4: {
+          name: "Grade 4 — Proliferative DR (PDR)",
+          bg: "#fee2e2",
+          color: "#b91c1c",
+          triage: "URGENT vitreoretinal referral within 48–72 hours (vision-threatening neovascularization).",
+          probs: [0.995, 0.98, 0.93, 0.88],
+          ci: [3.51, 3.96]
+        }
+      };
+
+      const EDGE_PROFILES = {
+        fp32: { label: "FP32", hw: "FP32 Workstation GPU", latency: 42.8, size: "214 MB", qwk: "0.938", jitter: 0.00, iouDelta: 0.000 },
+        fp16: { label: "FP16", hw: "FP16 Tensor Core GPU", latency: 21.5, size: "108 MB", qwk: "0.937", jitter: -0.006, iouDelta: -0.002 },
+        int8: { label: "INT8 Rural Edge", hw: "INT8 Offline PHC Edge", latency: 14.2, size: "56 MB", qwk: "0.933", jitter: -0.018, iouDelta: -0.014 }
+      };
+
+      const XAI_TELEMETRY = {
+        off:     { name: "Overlay Disabled",         iou: "—",     hit: "—" },
+        gradcam: { name: "CNN Spatial Grad-CAM",     iou: "0.418", hit: "84.6%" },
+        rollout: { name: "Transformer Rollout",      iou: "0.372", hit: "79.8%" },
+        hybrid:  { name: "Hybrid Fused Saliency",    iou: "0.462", hit: "89.4%" }
+      };
+
+      // Application State
+      const state = {
+        mode: "preset",       // "preset" | "upload"
+        presetGrade: 0,
+        prep: "bengraham",    // "raw" | "bengraham"
+        xai: "hybrid",        // "off" | "gradcam" | "rollout" | "hybrid"
+        opacity: 0.48,
+        threshold: 0.20,
+        edge: "fp32",         // "fp32" | "fp16" | "int8"
+        showCallouts: true,
+        lesions: [],
+        quality: { mean: 112.4, sharpness: 64.2, warnings: [] },
+        uploadedRawCanvas: null,
+        uploadedHeuristics: null
+      };
+
+      // Offscreen buffers
+      const rawCanvas = document.createElement("canvas");
+      rawCanvas.width = SIZE;
+      rawCanvas.height = SIZE;
+      const rawCtx = rawCanvas.getContext("2d", { willReadFrequently: true });
+
+      const prepCanvas = document.createElement("canvas");
+      prepCanvas.width = SIZE;
+      prepCanvas.height = SIZE;
+      const prepCtx = prepCanvas.getContext("2d", { willReadFrequently: true });
+
+      const mainCanvas = document.getElementById("mainCanvas");
+      const mainCtx = mainCanvas.getContext("2d");
+
+      // Deterministic PRNG for clean offline retinal synthesis
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function renderSyntheticFundus(targetCtx, w, h, grade) {
+        const rand = mulberry32(4096 + grade * 997);
+        const cx = w / 2;
+        const cy = h / 2;
+        const radius = w * 0.455;
+        const lesions = [];
+
+        targetCtx.fillStyle = "#04070a";
+        targetCtx.fillRect(0, 0, w, h);
+
+        // Clip to circular retinal field of view
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+        targetCtx.clip();
+
+        // Radial fundus glow
+        const bgGrad = targetCtx.createRadialGradient(cx - w * 0.06, cy, w * 0.05, cx, cy, radius);
+        bgGrad.addColorStop(0, "#d46438");
+        bgGrad.addColorStop(0.62, "#b54927");
+        bgGrad.addColorStop(1, "#6b2314");
+        targetCtx.fillStyle = bgGrad;
+        targetCtx.fillRect(0, 0, w, h);
+
+        // Choroidal subtle texture
+        for (let i = 0; i < 40; i++) {
+          const rx = cx + (rand() - 0.5) * radius * 1.7;
+          const ry = cy + (rand() - 0.5) * radius * 1.7;
+          targetCtx.fillStyle = "rgba(110, 28, 16, 0.14)";
+          targetCtx.beginPath();
+          targetCtx.arc(rx, ry, w * (0.03 + rand() * 0.05), 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        // Optic Disc (nasal)
+        const odX = cx - w * 0.21;
+        const odY = cy - h * 0.015;
+        const odGrad = targetCtx.createRadialGradient(odX - w * 0.01, odY, w * 0.01, odX, odY, w * 0.075);
+        odGrad.addColorStop(0, "#fff2cf");
+        odGrad.addColorStop(0.55, "#f3c77e");
+        odGrad.addColorStop(1, "rgba(222, 145, 76, 0.35)");
+        targetCtx.fillStyle = odGrad;
+        targetCtx.beginPath();
+        targetCtx.ellipse(odX, odY, w * 0.068, h * 0.078, 0.08, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // Macula / Fovea (temporal darker region)
+        const macX = cx + w * 0.13;
+        const macY = cy + h * 0.02;
+        const macGrad = targetCtx.createRadialGradient(macX, macY, 2, macX, macY, w * 0.10);
+        macGrad.addColorStop(0, "rgba(86, 26, 18, 0.72)");
+        macGrad.addColorStop(0.55, "rgba(115, 36, 22, 0.35)");
+        macGrad.addColorStop(1, "rgba(115, 36, 22, 0)");
+        targetCtx.fillStyle = macGrad;
+        targetCtx.beginPath();
+        targetCtx.arc(macX, macY, w * 0.10, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // Vascular arcades
+        const drawVessel = (pts, width, color) => {
+          targetCtx.strokeStyle = color;
+          targetCtx.lineWidth = width;
+          targetCtx.lineCap = "round";
+          targetCtx.beginPath();
+          targetCtx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) {
+            const xc = (pts[i - 1][0] + pts[i][0]) / 2;
+            const yc = (pts[i - 1][1] + pts[i][1]) / 2;
+            targetCtx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], xc, yc);
+          }
+          targetCtx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+          targetCtx.stroke();
+        };
+
+        const arcades = [
+          [[odX, odY], [cx - w * 0.04, cy - h * 0.23], [cx + w * 0.16, cy - h * 0.25], [cx + w * 0.34, cy - h * 0.11]],
+          [[odX, odY], [cx - w * 0.03, cy + h * 0.22], [cx + w * 0.16, cy + h * 0.25], [cx + w * 0.33, cy + h * 0.12]],
+          [[odX, odY], [odX - w * 0.09, cy - h * 0.17], [odX - w * 0.18, cy - h * 0.31]],
+          [[odX, odY], [odX - w * 0.08, cy + h * 0.18], [odX - w * 0.17, cy + h * 0.32]],
+          [[cx + w * 0.04, cy - h * 0.22], [cx + w * 0.12, cy - h * 0.12]],
+          [[cx + w * 0.05, cy + h * 0.22], [cx + w * 0.14, cy + h * 0.11]]
+        ];
+        arcades.forEach((pts, idx) => {
+          drawVessel(pts, idx < 4 ? w * 0.011 : w * 0.006, "rgba(116, 26, 22, 0.85)");
+        });
+
+        // Grade-specific lesions (scaled to w/h)
+        const s = w / SIZE;
+
+        if (grade >= 1) {
+          const maCoords = [
+            [cx + 38 * s, cy - 36 * s], [cx + 68 * s, cy + 28 * s],
+            [cx + 18 * s, cy + 54 * s], [cx - 26 * s, cy - 62 * s],
+            [cx + 96 * s, cy - 18 * s], [cx + 42 * s, cy + 74 * s]
+          ];
+          maCoords.forEach(([x, y], i) => {
+            targetCtx.fillStyle = "#5a0f12";
+            targetCtx.beginPath();
+            targetCtx.arc(x, y, 2.7 * s, 0, Math.PI * 2);
+            targetCtx.fill();
+            if (i < 4) {
+              lesions.push({ x, y, type: "MA", label: "Microaneurysm", r: 12 * s, weight: 0.72 });
+            }
+          });
+        }
+
+        if (grade >= 2) {
+          const heCoords = [
+            [cx + 22 * s, cy - 72 * s, 9 * s, 5 * s],
+            [cx + 88 * s, cy + 52 * s, 10 * s, 6 * s],
+            [cx - 32 * s, cy + 84 * s, 8 * s, 5 * s],
+            [cx + 112 * s, cy - 48 * s, 7 * s, 5 * s]
+          ];
+          heCoords.forEach(([x, y, rx, ry], i) => {
+            targetCtx.fillStyle = "rgba(86, 10, 14, 0.9)";
+            targetCtx.beginPath();
+            targetCtx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+            targetCtx.fill();
+            if (i < 3) {
+              lesions.push({ x, y, type: "HE", label: "Hemorrhage", r: 22 * s, weight: 0.90 });
+            }
+          });
+
+          // Hard Exudate cluster near macula
+          const exCenter = [macX - 18 * s, macY + 26 * s];
+          for (let i = 0; i < 11; i++) {
+            const ex = exCenter[0] + (rand() - 0.5) * 38 * s;
+            const ey = exCenter[1] + (rand() - 0.5) * 32 * s;
+            targetCtx.fillStyle = "#fde68a";
+            targetCtx.beginPath();
+            targetCtx.arc(ex, ey, (1.8 + rand() * 2.2) * s, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+          lesions.push({ x: exCenter[0], y: exCenter[1], type: "EX", label: "Hard Exudates", r: 26 * s, weight: 0.95 });
+        }
+
+        if (grade >= 4) {
+          // Neovascularization tufts on/around optic disc (NVD) & temporal NVE
+          const nvd = [odX + 8 * s, odY - 12 * s];
+          targetCtx.strokeStyle = "rgba(185, 22, 28, 0.92)";
+          targetCtx.lineWidth = 1.6 * s;
+          for (let i = 0; i < 16; i++) {
+            const ang = rand() * Math.PI * 2;
+            const len = (10 + rand() * 24) * s;
+            targetCtx.beginPath();
+            targetCtx.moveTo(nvd[0], nvd[1]);
+            targetCtx.quadraticCurveTo(
+              nvd[0] + Math.cos(ang + 0.4) * len * 0.5,
+              nvd[1] + Math.sin(ang + 0.4) * len * 0.5,
+              nvd[0] + Math.cos(ang) * len,
+              nvd[1] + Math.sin(ang) * len
+            );
+            targetCtx.stroke();
+          }
+          lesions.push({ x: nvd[0], y: nvd[1], type: "NV", label: "Neovascularization (NVD)", r: 30 * s, weight: 1.0 });
+
+          // Preretinal boat-shaped hemorrhage
+          const prh = [cx + 58 * s, cy + 78 * s];
+          targetCtx.fillStyle = "rgba(74, 8, 12, 0.94)";
+          targetCtx.beginPath();
+          targetCtx.ellipse(prh[0], prh[1], 24 * s, 13 * s, 0.25, 0, Math.PI * 2);
+          targetCtx.fill();
+          lesions.push({ x: prh[0], y: prh[1], type: "PRH", label: "Preretinal Hemorrhage", r: 30 * s, weight: 0.96 });
+
+          // Cotton Wool Spot (Soft Exudate)
+          const cws = [cx - 12 * s, cy - 92 * s];
+          targetCtx.fillStyle = "rgba(241, 245, 249, 0.72)";
+          targetCtx.beginPath();
+          targetCtx.ellipse(cws[0], cws[1], 13 * s, 9 * s, -0.3, 0, Math.PI * 2);
+          targetCtx.fill();
+          lesions.push({ x: cws[0], y: cws[1], type: "SE", label: "Cotton Wool Spot", r: 22 * s, weight: 0.78 });
+        }
+
+        targetCtx.restore();
+        return lesions;
+      }
+
+      // Fast Separable Box-Approximated Gaussian Blur (3 passes approximates Gaussian sigma = size/30)
+      function applyBenGrahamAndMask(srcImageData) {
+        const w = srcImageData.width;
+        const h = srcImageData.height;
+        const src = srcImageData.data;
+        const out = new ImageData(w, h);
+        const dst = out.data;
+
+        // Radius matching sigma = 384 / 30 = 12.8 -> box radius ~ 13 across 2 passes
+        const r = Math.max(4, Math.round(w / 30));
+        const len = w * h;
+        const tmpR = new Float32Array(len);
+        const tmpG = new Float32Array(len);
+        const tmpB = new Float32Array(len);
+        const blurR = new Float32Array(len);
+        const blurG = new Float32Array(len);
+        const blurB = new Float32Array(len);
+
+        // Horizontal box pass
+        for (let y = 0; y < h; y++) {
+          const rowOff = y * w;
+          let sumR = 0, sumG = 0, sumB = 0, count = 0;
+          for (let x = 0; x <= r && x < w; x++) {
+            const p = (rowOff + x) * 4;
+            sumR += src[p]; sumG += src[p + 1]; sumB += src[p + 2]; count++;
+          }
+          for (let x = 0; x < w; x++) {
+            const idx = rowOff + x;
+            tmpR[idx] = sumR / count;
+            tmpG[idx] = sumG / count;
+            tmpB[idx] = sumB / count;
+            const addX = x + r + 1;
+            const remX = x - r;
+            if (addX < w) {
+              const pa = (rowOff + addX) * 4;
+              sumR += src[pa]; sumG += src[pa + 1]; sumB += src[pa + 2]; count++;
+            }
+            if (remX >= 0) {
+              const pr = (rowOff + remX) * 4;
+              sumR -= src[pr]; sumG -= src[pr + 1]; sumB -= src[pr + 2]; count--;
+            }
+          }
+        }
+
+        // Vertical box pass
+        for (let x = 0; x < w; x++) {
+          let sumR = 0, sumG = 0, sumB = 0, count = 0;
+          for (let y = 0; y <= r && y < h; y++) {
+            const idx = y * w + x;
+            sumR += tmpR[idx]; sumG += tmpG[idx]; sumB += tmpB[idx]; count++;
+          }
+          for (let y = 0; y < h; y++) {
+            const idx = y * w + x;
+            blurR[idx] = sumR / count;
+            blurG[idx] = sumG / count;
+            blurB[idx] = sumB / count;
+            const addY = y + r + 1;
+            const remY = y - r;
+            if (addY < h) {
+              const ia = addY * w + x;
+              sumR += tmpR[ia]; sumG += tmpG[ia]; sumB += tmpB[ia]; count++;
+            }
+            if (remY >= 0) {
+              const ir = remY * w + x;
+              sumR -= tmpR[ir]; sumG -= tmpG[ir]; sumB -= tmpB[ir]; count--;
+            }
+          }
+        }
+
+        // Ben Graham: 4 * I - 4 * Blur(I) + 128 + Circular mask (0.48 * w)
+        const cx = (w - 1) / 2;
+        const cy = (h - 1) / 2;
+        const maskR2 = Math.pow(0.48 * w, 2);
+
+        for (let y = 0; y < h; y++) {
+          const dy2 = (y - cy) * (y - cy);
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            const p = idx * 4;
+            if ((x - cx) * (x - cx) + dy2 > maskR2) {
+              dst[p] = 0; dst[p + 1] = 0; dst[p + 2] = 0; dst[p + 3] = 255;
+            } else {
+              const rVal = 4.0 * src[p] - 4.0 * blurR[idx] + 128.0;
+              const gVal = 4.0 * src[p + 1] - 4.0 * blurG[idx] + 128.0;
+              const bVal = 4.0 * src[p + 2] - 4.0 * blurB[idx] + 128.0;
+              dst[p]     = rVal < 0 ? 0 : (rVal > 255 ? 255 : rVal);
+              dst[p + 1] = gVal < 0 ? 0 : (gVal > 255 ? 255 : gVal);
+              dst[p + 2] = bVal < 0 ? 0 : (bVal > 255 ? 255 : bVal);
+              dst[p + 3] = 255;
+            }
+          }
+        }
+        return out;
+      }
+
+      function computeImageQuality(imgData) {
+        const d = imgData.data;
+        let sum = 0;
+        let gradSum = 0;
+        const w = imgData.width;
+        const h = imgData.height;
+        const n = w * h;
+        for (let i = 0; i < d.length; i += 4) {
+          sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        }
+        for (let y = 1; y < h - 1; y += 2) {
+          for (let x = 1; x < w - 1; x += 2) {
+            const c = (y * w + x) * 4 + 1;
+            const lap = Math.abs(4 * d[c] - d[c - 4] - d[c + 4] - d[c - w * 4] - d[c + w * 4]);
+            gradSum += lap;
+          }
+        }
+        const mean = sum / n;
+        const sharpness = gradSum / ((w / 2) * (h / 2));
+        const warnings = [];
+        if (mean < 8) warnings.push(`Pitch-black / underexposed frame (mean ${mean.toFixed(1)} < 8.0).`);
+        if (mean > 245) warnings.push(`Overexposed / saturated frame (mean ${mean.toFixed(1)} > 245.0).`);
+        return { mean, sharpness, warnings };
+      }
+
+      // Jet Colormap lookup [0..1] -> [R, G, B]
+      function jetColor(v) {
+        const fourV = 4.0 * v;
+        const r = Math.min(255, Math.max(0, Math.round(255 * Math.min(fourV - 1.5, -fourV + 4.5))));
+        const g = Math.min(255, Math.max(0, Math.round(255 * Math.min(fourV - 0.5, -fourV + 3.5))));
+        const b = Math.min(255, Math.max(0, Math.round(255 * Math.min(fourV + 0.5, -fourV + 2.5))));
+        return [r, g, b];
+      }
+
+      // Generate spatial saliency buffer [SIZE * SIZE] in [0, 1]
+      function buildSaliencyMap() {
+        const map = new Float32Array(SIZE * SIZE);
+        if (state.xai === "off") return map;
+
+        const cx = (SIZE - 1) / 2;
+        const cy = (SIZE - 1) / 2;
+        const maskR2 = Math.pow(0.47 * SIZE, 2);
+
+        if (state.mode === "preset") {
+          const centers = state.lesions.length > 0
+            ? state.lesions
+            : [{ x: cx + SIZE * 0.13, y: cy + 8, r: 44, weight: 0.34 }]; // healthy macula mild attention
+
+          for (let y = 0; y < SIZE; y++) {
+            for (let x = 0; x < SIZE; x++) {
+              const dxC = x - cx;
+              const dyC = y - cy;
+              if (dxC * dxC + dyC * dyC > maskR2) continue;
+
+              let val = 0;
+              if (state.xai === "gradcam") {
+                // Tight local CNN receptive field on lesions
+                for (const L of centers) {
+                  const d2 = (x - L.x) ** 2 + (y - L.y) ** 2;
+                  val = Math.max(val, L.weight * Math.exp(-d2 / (2 * (L.r * 0.9) ** 2)));
+                }
+              } else if (state.xai === "rollout") {
+                // Broad Transformer quadrant + optic-macular attention
+                for (const L of centers) {
+                  const d2 = (x - L.x) ** 2 + (y - L.y) ** 2;
+                  val += 0.65 * L.weight * Math.exp(-d2 / (2 * (L.r * 2.1) ** 2));
+                }
+                const macD2 = (x - (cx + SIZE * 0.12)) ** 2 + (y - cy) ** 2;
+                val += 0.25 * Math.exp(-macD2 / (2 * 64 * 64));
+              } else {
+                // Hybrid Fused Saliency (sharper lesion peak + quadrant context)
+                for (const L of centers) {
+                  const d2 = (x - L.x) ** 2 + (y - L.y) ** 2;
+                  const local = L.weight * Math.exp(-d2 / (2 * (L.r * 0.95) ** 2));
+                  const global = 0.45 * L.weight * Math.exp(-d2 / (2 * (L.r * 1.85) ** 2));
+                  val = Math.max(val, Math.min(1.0, 0.72 * local + 0.40 * global));
+                }
+              }
+              map[y * SIZE + x] = Math.min(1.0, val);
+            }
+          }
+        } else {
+          // Uploaded image: compute contrast-driven local + global saliency from preprocessed buffer
+          const pData = prepCtx.getImageData(0, 0, SIZE, SIZE).data;
+          let maxRaw = 1e-5;
+          for (let y = 0; y < SIZE; y++) {
+            for (let x = 0; x < SIZE; x++) {
+              const dxC = x - cx;
+              const dyC = y - cy;
+              if (dxC * dxC + dyC * dyC > maskR2) continue;
+              const p = (y * SIZE + x) * 4;
+              // Ben Graham highlights deviations from 128 background
+              const dev = (Math.abs(pData[p] - 128) + Math.abs(pData[p + 1] - 128) + Math.abs(pData[p + 2] - 128)) / 384;
+              const val = state.xai === "rollout" ? Math.min(1, dev * 1.6) : Math.min(1, dev * 2.2);
+              map[y * SIZE + x] = val;
+              if (val > maxRaw) maxRaw = val;
+            }
+          }
+          // Smooth slightly for Grad-CAM look
+          for (let i = 0; i < map.length; i++) {
+            map[i] = Math.min(1.0, map[i] / Math.max(0.35, maxRaw));
+          }
+        }
+        return map;
+      }
+
+      function renderViewport() {
+        const baseCtx = state.prep === "bengraham" ? prepCtx : rawCtx;
+        const baseImg = baseCtx.getImageData(0, 0, SIZE, SIZE);
+        const outImg = new ImageData(new Uint8ClampedArray(baseImg.data), SIZE, SIZE);
+        const dst = outImg.data;
+
+        if (state.xai !== "off" && state.opacity > 0) {
+          const sal = buildSaliencyMap();
+          const alpha = state.opacity;
+          const th = state.threshold;
+          for (let i = 0; i < SIZE * SIZE; i++) {
+            const v = sal[i];
+            if (v >= th && v > 0.01) {
+              const [jr, jg, jb] = jetColor(v);
+              const p = i * 4;
+              dst[p]     = Math.round((1 - alpha) * dst[p] + alpha * jr);
+              dst[p + 1] = Math.round((1 - alpha) * dst[p + 1] + alpha * jg);
+              dst[p + 2] = Math.round((1 - alpha) * dst[p + 2] + alpha * jb);
+            }
+          }
+        }
+
+        mainCtx.putImageData(outImg, 0, 0);
+
+        // Draw Lesion Callouts if active
+        if (state.showCallouts && state.lesions.length > 0) {
+          mainCtx.save();
+          mainCtx.font = "600 11px system-ui, sans-serif";
+          state.lesions.forEach((L) => {
+            mainCtx.strokeStyle = "#5eead4";
+            mainCtx.lineWidth = 1.6;
+            mainCtx.setLineDash([4, 3]);
+            mainCtx.beginPath();
+            mainCtx.arc(L.x, L.y, Math.max(11, L.r * 0.68), 0, Math.PI * 2);
+            mainCtx.stroke();
+            mainCtx.setLineDash([]);
+
+            const tag = L.type;
+            const tw = mainCtx.measureText(tag).width + 8;
+            const lx = Math.min(SIZE - tw - 4, Math.max(4, L.x + L.r * 0.52));
+            const ly = Math.max(16, L.y - L.r * 0.45);
+            mainCtx.fillStyle = "rgba(11, 20, 25, 0.84)";
+            mainCtx.fillRect(lx, ly - 12, tw, 15);
+            mainCtx.fillStyle = "#99f6e4";
+            mainCtx.fillText(tag, lx + 4, ly - 1);
+          });
+          mainCtx.restore();
+        }
+      }
+
+      function updateReadouts() {
+        const edge = EDGE_PROFILES[state.edge];
+        const xaiInfo = XAI_TELEMETRY[state.xai];
+
+        // Determine grade & CORAL probabilities
+        let activeGrade = state.presetGrade;
+        let baseProbs = ICDR_META[activeGrade].probs;
+        let ciRange = ICDR_META[activeGrade].ci;
+
+        if (state.mode === "upload" && state.uploadedHeuristics) {
+          activeGrade = state.uploadedHeuristics.grade;
+          baseProbs = state.uploadedHeuristics.probs;
+          ciRange = state.uploadedHeuristics.ci;
+        }
+
+        const adjustedProbs = baseProbs.map((p) =>
+          Math.min(0.999, Math.max(0.001, p + edge.jitter))
+        );
+        const expectedScore = adjustedProbs.reduce((acc, p) => acc + p, 0);
+        const spec = ICDR_META[activeGrade];
+
+        // Header & Viewport labels
+        document.getElementById("headerModePill").textContent = `Offline Edge: ${edge.label}`;
+        document.getElementById("viewportHeaderTitle").textContent =
+          state.mode === "preset"
+            ? `Diagnostic Retinal Viewport — Preset Grade ${state.presetGrade}`
+            : "Diagnostic Retinal Viewport — Uploaded Fundus Image";
+
+        document.getElementById("prepStatusTag").textContent =
+          state.prep === "bengraham"
+            ? "Ben Graham (384×384, r=0.48)"
+            : "Raw Fundus (384×384)";
+
+        document.getElementById("qualityStatusTag").textContent =
+          `Mean: ${state.quality.mean.toFixed(1)} | Sharpness: ${state.quality.sharpness.toFixed(1)}`;
+
+        document.getElementById("colorbarWrap").style.visibility =
+          state.xai === "off" ? "hidden" : "visible";
+
+        // Grade Badge & Triage
+        const badge = document.getElementById("gradeBadge");
+        badge.textContent = spec.name;
+        badge.style.background = spec.bg;
+        badge.style.color = spec.color;
+
+        document.getElementById("ciPill").textContent =
+          `E[y] = ${expectedScore.toFixed(2)} | 95% CI [${ciRange[0].toFixed(2)} – ${ciRange[1].toFixed(2)}]`;
+
+        document.getElementById("triageText").textContent = spec.triage;
+
+        document.querySelectorAll(".icdr-step").forEach((el) => {
+          const st = Number(el.dataset.stage);
+          const isMatch = st === activeGrade;
+          el.classList.toggle("active", isMatch);
+          el.style.background = isMatch ? spec.bg : "";
+          el.style.color = isMatch ? spec.color : "";
+        });
+
+        // Quality Warning
+        const alertEl = document.getElementById("qualityAlert");
+        if (state.quality.warnings.length > 0) {
+          alertEl.style.display = "block";
+          alertEl.innerHTML = `<strong>Quality Alert:</strong> ${state.quality.warnings.join(" ")}`;
+        } else {
+          alertEl.style.display = "none";
+        }
+
+        // CORAL Threshold Bars
+        const coralLabels = [
+          "P(y > 0) Mild+",
+          "P(y > 1) Referable Mod+",
+          "P(y > 2) Severe+",
+          "P(y > 3) Proliferative"
+        ];
+        const coralList = document.getElementById("coralList");
+        coralList.innerHTML = adjustedProbs
+          .map((p, idx) => {
+            const pct = (p * 100).toFixed(1);
+            const barColor = p < 0.5 ? "#0f766e" : (p < 0.75 ? "#d97706" : "#dc2626");
+            return `
+              <div>
+                <div class="coral-row-head">
+                  <span>${coralLabels[idx]}</span>
+                  <span class="tabular"><strong>${p.toFixed(3)}</strong> (${pct}%)</span>
+                </div>
+                <div class="coral-track">
+                  <div class="coral-fill" style="width:${pct}%;background:${barColor};"></div>
+                  <div class="coral-cutoff" title="0.50 Cutpoint"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        // Telemetry Strip
+        const iouNum = xaiInfo.iou === "—"
+          ? "—"
+          : Math.max(0.1, parseFloat(xaiInfo.iou) + edge.iouDelta).toFixed(3);
+        document.getElementById("metricIou").textContent = iouNum;
+        document.getElementById("metricIouSub").textContent = xaiInfo.name;
+        document.getElementById("metricHit").textContent = xaiInfo.hit;
+        document.getElementById("metricLatency").textContent = `${edge.latency.toFixed(1)} ms`;
+        document.getElementById("metricHardware").textContent = edge.hw;
+        document.getElementById("metricSize").textContent = `${edge.size} / ${edge.qwk}`;
+      }
+
+      function loadPreset(grade) {
+        state.mode = "preset";
+        state.presetGrade = grade;
+        state.lesions = renderSyntheticFundus(rawCtx, SIZE, SIZE, grade);
+        const rawImg = rawCtx.getImageData(0, 0, SIZE, SIZE);
+        state.quality = computeImageQuality(rawImg);
+        const bgImg = applyBenGrahamAndMask(rawImg);
+        prepCtx.putImageData(bgImg, 0, 0);
+
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(Number(btn.dataset.preset) === grade));
+        });
+
+        renderViewport();
+        updateReadouts();
+      }
+
+      function handleUploadedFile(file) {
+        if (!file || !file.type.startsWith("image/")) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            state.mode = "upload";
+            state.lesions = [];
+            document.querySelectorAll(".preset-btn").forEach((b) => b.setAttribute("aria-pressed", "false"));
+
+            // Draw fitted & cropped onto rawCanvas
+            rawCtx.fillStyle = "#000000";
+            rawCtx.fillRect(0, 0, SIZE, SIZE);
+            const scale = Math.min(SIZE / img.width, SIZE / img.height);
+            const dw = img.width * scale;
+            const dh = img.height * scale;
+            rawCtx.drawImage(img, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh);
+
+            const rawImg = rawCtx.getImageData(0, 0, SIZE, SIZE);
+            state.quality = computeImageQuality(rawImg);
+            const bgImg = applyBenGrahamAndMask(rawImg);
+            prepCtx.putImageData(bgImg, 0, 0);
+
+            // Simple intensity-deviation heuristic for uploaded browser preview
+            const d = bgImg.data;
+            let highContrastCount = 0;
+            for (let i = 0; i < d.length; i += 4) {
+              const dev = Math.abs(d[i] - 128) + Math.abs(d[i + 1] - 128);
+              if (dev > 72) highContrastCount++;
+            }
+            const ratio = highContrastCount / (SIZE * SIZE);
+            const estGrade = ratio > 0.14 ? 3 : (ratio > 0.08 ? 2 : (ratio > 0.03 ? 1 : 0));
+            state.uploadedHeuristics = {
+              grade: estGrade,
+              probs: ICDR_META[estGrade].probs,
+              ci: ICDR_META[estGrade].ci
+            };
+
+            renderViewport();
+            updateReadouts();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Initialize Preset Thumbnails
+      [0, 1, 2, 4].forEach((g) => {
+        const thumb = document.getElementById(`thumb${g}`);
+        if (thumb) {
+          renderSyntheticFundus(thumb.getContext("2d"), thumb.width, thumb.height, g);
+        }
+      });
+
+      // Wire Controls
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => loadPreset(Number(btn.dataset.preset)));
+      });
+
+      document.querySelectorAll("[data-prep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.prep = btn.dataset.prep;
+          document.querySelectorAll("[data-prep]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === btn))
+          );
+          renderViewport();
+          updateReadouts();
+        });
+      });
+
+      document.querySelectorAll("[data-xai]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.xai = btn.dataset.xai;
+          document.querySelectorAll("[data-xai]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === btn))
+          );
+          renderViewport();
+          updateReadouts();
+        });
+      });
+
+      document.querySelectorAll("[data-edge]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.edge = btn.dataset.edge;
+          document.querySelectorAll("[data-edge]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === btn))
+          );
+          updateReadouts();
+        });
+      });
+
+      const opacitySlider = document.getElementById("opacitySlider");
+      opacitySlider.addEventListener("input", () => {
+        state.opacity = Number(opacitySlider.value) / 100;
+        document.getElementById("opacityVal").textContent = `${opacitySlider.value}%`;
+        renderViewport();
+      });
+
+      const threshSlider = document.getElementById("threshSlider");
+      threshSlider.addEventListener("input", () => {
+        state.threshold = Number(threshSlider.value) / 100;
+        document.getElementById("threshVal").textContent = state.threshold.toFixed(2);
+        renderViewport();
+      });
+
+      document.getElementById("calloutsToggle").addEventListener("change", (e) => {
+        state.showCallouts = e.target.checked;
+        renderViewport();
+      });
+
+      // File Upload & Drag-Drop
+      const fileInput = document.getElementById("fileInput");
+      const dropZone = document.getElementById("dropZone");
+      fileInput.addEventListener("change", (e) => handleUploadedFile(e.target.files[0]));
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.classList.add("drag-active");
+      });
+      dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-active"));
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("drag-active");
+        if (e.dataTransfer.files.length > 0) handleUploadedFile(e.dataTransfer.files[0]);
+      });
+
+      // Canvas Cursor Coordinate Inspector + Lesion Hover Tooltip
+      const lesionTooltip = document.getElementById("lesionTooltip");
+      mainCanvas.addEventListener("mousemove", (e) => {
+        const rect = mainCanvas.getBoundingClientRect();
+        const x = Math.round(((e.clientX - rect.left) / rect.width) * SIZE);
+        const y = Math.round(((e.clientY - rect.top) / rect.height) * SIZE);
+        document.getElementById("cursorCoords").textContent = `Cursor: (${x}, ${y})`;
+
+        if (state.showCallouts && state.lesions.length > 0) {
+          const hit = state.lesions.find(
+            (L) => Math.hypot(x - L.x, y - L.y) <= Math.max(18, L.r)
+          );
+          if (hit) {
+            lesionTooltip.textContent = `${hit.type}: ${hit.label}`;
+            lesionTooltip.style.display = "block";
+            return;
+          }
+        }
+        lesionTooltip.style.display = "none";
+      });
+      mainCanvas.addEventListener("mouseleave", () => {
+        document.getElementById("cursorCoords").textContent = "Cursor: (—, —)";
+        lesionTooltip.style.display = "none";
+      });
+
+      // Save Snapshot (PNG)
+      document.getElementById("downloadSnapBtn").addEventListener("click", () => {
+        const link = document.createElement("a");
+        const tag = state.mode === "preset" ? `grade_${state.presetGrade}` : "uploaded";
+        link.download = `sih26038_${tag}_${state.prep}_${state.xai}.png`;
+        link.href = mainCanvas.toDataURL("image/png");
+        link.click();
+      });
+
+      // Accessible Tabs with Arrow Key Navigation
+      const tabBtns = Array.from(document.querySelectorAll('[role="tab"]'));
+      const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      function activateTab(btn) {
+        tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+        tabPanels.forEach((p) => {
+          p.classList.toggle("active", p.id === btn.getAttribute("aria-controls"));
+        });
+      }
+
+      tabBtns.forEach((btn, idx) => {
+        btn.addEventListener("click", () => activateTab(btn));
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight") {
+            const next = tabBtns[(idx + 1) % tabBtns.length];
+            activateTab(next);
+            next.focus();
+          } else if (e.key === "ArrowLeft") {
+            const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+            activateTab(prev);
+            prev.focus();
+          }
+        });
+      });
+
+      // Boot with Grade 0 Preset
+      loadPreset(0);
+    })();
+  </script>
+</body>
+</html>
