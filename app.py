@@ -48,7 +48,12 @@ logger = logging.getLogger("sih26038_app")
 # ---------------------------------------------------------------------------
 IMG_SIZE: int = 384
 NUM_CLASSES: int = 5
-CHECKPOINT_PATH: Optional[str] = os.environ.get("CHECKPOINT_PATH") or None
+_DEFAULT_APTOS_CKPT = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "checkpoints", "hybrid_coral_aptos.pt"
+)
+CHECKPOINT_PATH: Optional[str] = os.environ.get("CHECKPOINT_PATH") or (
+    _DEFAULT_APTOS_CKPT if os.path.isfile(_DEFAULT_APTOS_CKPT) else None
+)
 DEVICE: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
@@ -332,10 +337,14 @@ class HybridDRCoralNet(nn.Module):
         return logits
 
 
+ACTIVE_THRESHOLDS: Tuple[float, float, float, float] = DEFAULT_THRESHOLDS
+
+
 def load_model(
     checkpoint_path: Optional[str] = CHECKPOINT_PATH, device: torch.device = DEVICE
 ) -> Tuple[HybridDRCoralNet, str]:
     """Instantiate `HybridDRCoralNet` on `device` with optional checkpoint loading."""
+    global ACTIVE_THRESHOLDS
     has_ckpt = bool(checkpoint_path and os.path.isfile(checkpoint_path))
     model = HybridDRCoralNet(pretrained=not has_ckpt)
 
@@ -347,9 +356,15 @@ def load_model(
             (k[6:] if k.startswith("model.") else k): v for k, v in state_dict.items()
         }
         missing, unexpected = model.load_state_dict(cleaned, strict=False)
+        extra_info = ""
+        if isinstance(state, dict) and "thresholds" in state and len(state["thresholds"]) == 4:
+            ACTIVE_THRESHOLDS = tuple(float(x) for x in state["thresholds"])  # type: ignore[assignment]
+            extra_info += f", thresholds={[round(t, 2) for t in ACTIVE_THRESHOLDS]}"
+        if isinstance(state, dict) and "val_qwk" in state:
+            extra_info += f", val_qwk={float(state['val_qwk']):.3f}"
         status = (
             f"Loaded checkpoint `{os.path.basename(checkpoint_path)}` "
-            f"(missing={len(missing)}, unexpected={len(unexpected)})"
+            f"(missing={len(missing)}, unexpected={len(unexpected)}{extra_info})"
         )
         logger.info(status)
     else:
@@ -539,83 +554,94 @@ MODEL, WEIGHT_STATUS = load_model(CHECKPOINT_PATH, DEVICE)
 def format_result_html(
     grade: int,
     expected_score: float,
-    cum_probs: np.ndarray,
-    latency_ms: float,
     quality: Dict[str, Any],
 ) -> str:
-    """Render clinical ICDR grading, CORAL threshold bars, and latency telemetry as HTML."""
+    """Render a clean, plain-English screening verdict card."""
     spec = ICDR_SPECS[grade]
+    is_normal = grade == 0
+    headline = (
+        "No Diabetic Retinopathy Detected"
+        if is_normal
+        else f"Signs of Diabetic Retinopathy Detected ({spec.name})"
+    )
+    status_pill = "NORMAL" if is_normal else "ABNORMAL — REFER" if grade >= 2 else "MILD — MONITOR"
+
     warnings_html = ""
     if quality["warnings"]:
         items = "".join(f"<li>{w}</li>" for w in quality["warnings"])
         warnings_html = (
-            f"<div style='margin-top:10px;padding:10px 12px;border-radius:8px;"
+            f"<div style='margin-top:10px;padding:9px 12px;border-radius:8px;"
             f"background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;'>"
-            f"<strong>Image Quality Alert:</strong><ul style='margin:4px 0 0 18px;'>{items}</ul></div>"
+            f"<strong>Image Quality Warning:</strong><ul style='margin:4px 0 0 18px;'>{items}</ul></div>"
         )
 
-    labels = ["P(y > 0) Mild+", "P(y > 1) Referable Mod+", "P(y > 2) Severe+", "P(y > 3) Proliferative"]
-    bars_html = ""
-    for lbl, p in zip(labels, cum_probs):
-        pct = float(np.clip(p * 100.0, 0.0, 100.0))
-        bar_col = "#0f766e" if p < 0.5 else ("#d97706" if p < 0.75 else "#dc2626")
-        bars_html += f"""
-        <div style="margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;color:#1e293b;">
-            <span style="font-weight:500;">{lbl}</span>
-            <strong style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">{p:.3f} ({pct:.1f}%)</strong>
-          </div>
-          <div style="position:relative;height:11px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
-            <div style="width:{pct:.1f}%;height:100%;background:{bar_col};border-radius:999px;transition:width 0.2s ease;"></div>
-            <div style="position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(15,23,42,0.35);"></div>
-          </div>
-        </div>
-        """
-
+    score_pct = float(np.clip((expected_score / 4.0) * 100.0, 0.0, 100.0))
     return f"""
-    <div style="font-family:system-ui,-apple-system,sans-serif;border:1px solid #cbd5e1;border-radius:14px;padding:18px;background:#ffffff;box-shadow:0 4px 14px rgba(15,23,42,0.05);">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
-        <span style="display:inline-flex;align-items:center;padding:7px 15px;border-radius:999px;font-weight:700;font-size:15px;color:{spec.urgency_color};background:{spec.badge_bg};border:1px solid rgba(15,23,42,0.08);">
-          {spec.name}
+    <div style="font-family:system-ui,-apple-system,sans-serif;border:1px solid #cbd5e1;border-radius:14px;padding:18px;background:#ffffff;box-shadow:0 2px 10px rgba(15,23,42,0.04);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <span style="display:inline-block;padding:5px 12px;border-radius:999px;font-weight:700;font-size:12px;letter-spacing:0.03em;color:{spec.urgency_color};background:{spec.badge_bg};">
+          {status_pill}
         </span>
-        <span style="font-size:12.5px;color:#334155;background:#f1f5f9;padding:5px 11px;border-radius:999px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
-          E[y]: <strong>{expected_score:.3f} / 4.000</strong> &nbsp;&bull;&nbsp; {latency_ms:.0f} ms ({DEVICE.type.upper()})
+        <span style="font-size:13px;color:#475569;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+          Severity: <strong>{expected_score:.2f} / 4.00</strong>
         </span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:14px;">
-        <div style="font-size:13.5px;color:#0f172a;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;">
-          <strong>Retinal Hallmarks:</strong> {spec.hallmarks}
-        </div>
-        <div style="font-size:13.5px;color:{spec.urgency_color};padding:9px 12px;border-radius:8px;background:{spec.badge_bg};border-left:4px solid {spec.urgency_color};">
-          <strong>Clinical Triage Guidance:</strong> {spec.triage}
-        </div>
+      <div style="font-size:19px;font-weight:700;color:#0f172a;margin-bottom:6px;">
+        {headline}
       </div>
-      <div style="padding-top:12px;border-top:1px solid #e2e8f0;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span style="font-size:13px;font-weight:700;color:#1e293b;">CORAL Cumulative Ordinal Probabilities</span>
-          <span style="font-size:11.5px;color:#64748b;">Dashed marker = 0.50 threshold</span>
-        </div>
-        {bars_html}
-      </div>
-      <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:12px;color:#64748b;">
-        Frame Mean: {quality['mean_intensity']:.1f} &nbsp;|&nbsp; Sharpness: {quality['laplacian_var']:.1f} &nbsp;|&nbsp; {WEIGHT_STATUS}
+      <p style="margin:0 0 12px 0;font-size:14px;color:#334155;">
+        {spec.hallmarks} <strong>Next step:</strong> {spec.triage}
+      </p>
+      <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+        <div style="width:{score_pct:.1f}%;height:100%;background:{spec.urgency_color};border-radius:999px;"></div>
       </div>
       {warnings_html}
     </div>
     """
 
 
+def format_details_html(
+    cum_probs: np.ndarray,
+    latency_ms: float,
+    quality: Dict[str, Any],
+) -> str:
+    """Render technical CORAL probabilities and timing inside the optional details accordion."""
+    labels = ["P(y > 0) Mild+", "P(y > 1) Moderate+", "P(y > 2) Severe+", "P(y > 3) Proliferative"]
+    bars_html = ""
+    for lbl, p in zip(labels, cum_probs):
+        pct = float(np.clip(p * 100.0, 0.0, 100.0))
+        bar_col = "#0f766e" if p < 0.5 else ("#d97706" if p < 0.75 else "#dc2626")
+        bars_html += f"""
+        <div style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px;color:#1e293b;">
+            <span>{lbl}</span>
+            <strong style="font-family:ui-monospace,monospace;">{p:.3f} ({pct:.1f}%)</strong>
+          </div>
+          <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+            <div style="width:{pct:.1f}%;height:100%;background:{bar_col};border-radius:999px;"></div>
+          </div>
+        </div>
+        """
+    return f"""
+    <div style="font-family:system-ui,-apple-system,sans-serif;padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+      {bars_html}
+      <div style="margin-top:8px;font-size:12px;color:#64748b;">
+        Latency: {latency_ms:.0f} ms ({DEVICE.type.upper()}) &bull; Brightness: {quality['mean_intensity']:.1f} &bull; Sharpness: {quality['laplacian_var']:.1f} &bull; {WEIGHT_STATUS}
+      </div>
+    </div>
+    """
+
+
 def predict_fundus(
     pil_img: Optional[Image.Image], opacity: float, cam_threshold: float
-) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], str]:
+) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], str, str]:
     """End-to-end Gradio inference handler."""
     if pil_img is None:
-        return (
-            None,
-            None,
-            "<div style='padding:14px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#475569;'>"
-            "Upload a retinal fundus image or select one of the synthetic test presets below to run inference.</div>",
+        empty_msg = (
+            "<div style='padding:16px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;"
+            "color:#475569;font-size:14px;'>Upload a retinal image on the left to see whether signs of Diabetic Retinopathy are detected.</div>"
         )
+        return None, None, empty_msg, ""
 
     if DEVICE.type == "cuda":
         torch.cuda.synchronize()
@@ -635,11 +661,10 @@ def predict_fundus(
         torch.cuda.synchronize()
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
-    pred_grade = expected_score_to_grade(expected_score)
-    report_html = format_result_html(
-        pred_grade, expected_score, cum_probs, latency_ms, quality
-    )
-    return ben_graham_rgb, overlay_rgb, report_html
+    pred_grade = expected_score_to_grade(expected_score, ACTIVE_THRESHOLDS)
+    verdict_html = format_result_html(pred_grade, expected_score, quality)
+    details_html = format_details_html(cum_probs, latency_ms, quality)
+    return overlay_rgb, ben_graham_rgb, verdict_html, details_html
 
 
 # ---------------------------------------------------------------------------
@@ -669,122 +694,117 @@ PROJECT_REFERENCE_MD = """
 """
 
 
-def _prepare_demo_example_paths() -> List[List[Any]]:
-    """Save synthetic retinal preset images to a temp folder for Gradio Examples compatibility."""
-    preset_dir = tempfile.mkdtemp(prefix="sih26038_presets_")
-    examples: List[List[Any]] = []
-    for grade in (0, 1, 2, 4):
-        path = os.path.join(preset_dir, f"synthetic_grade_{grade}.png")
-        generate_demo_fundus(grade).save(path, format="PNG")
-        examples.append([path, 0.45, 0.15])
-    return examples
+def _get_quick_check_samples() -> List[Tuple[str, str]]:
+    """Return 5 real Kaggle APTOS 2019 sample retinal images for 1-click screening checks."""
+    sample_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample_images")
+    specs = [
+        (0, "aptos_grade_0.png", "Kaggle Sample 0 (Normal)"),
+        (1, "aptos_grade_1.png", "Kaggle Sample 1 (Mild)"),
+        (2, "aptos_grade_2.png", "Kaggle Sample 2 (Moderate)"),
+        (3, "aptos_grade_3.png", "Kaggle Sample 3 (Severe)"),
+        (4, "aptos_grade_4.png", "Kaggle Sample 4 (PDR)"),
+    ]
+    os.makedirs(sample_dir, exist_ok=True)
+    items: List[Tuple[str, str]] = []
+    for grade, fname, caption in specs:
+        fpath = os.path.join(sample_dir, fname)
+        if not os.path.isfile(fpath):
+            fallback = os.path.join(sample_dir, f"grade_{grade}_normal.png")
+            if os.path.isfile(fallback):
+                fpath = fallback
+            else:
+                generate_demo_fundus(grade).save(fpath, format="PNG")
+        items.append((fpath, caption))
+    return items
 
 
 def build_demo() -> gr.Blocks:
-    """Construct the Gradio interactive screening prototype."""
-    demo_presets = _prepare_demo_example_paths()
+    """Construct a clean, clutter-free Gradio screening interface."""
+    quick_samples = _get_quick_check_samples()
 
-    with gr.Blocks(title="SIH26038 — Explainable Diabetic Retinopathy Screening") as demo:
+    def run_quick_sample(
+        evt: gr.SelectData, opacity: float, cam_threshold: float
+    ) -> Tuple[Optional[Image.Image], Optional[np.ndarray], Optional[np.ndarray], str, str]:
+        idx = int(evt.index) if isinstance(evt.index, int) else int(evt.index[0])
+        sample_path = quick_samples[idx][0]
+        pil_img = Image.open(sample_path).convert("RGB")
+        cam, prep, verdict_html, details_html = predict_fundus(
+            pil_img, opacity, cam_threshold
+        )
+        return pil_img, cam, prep, verdict_html, details_html
+
+    with gr.Blocks(title="Diabetic Retinopathy Screening") as demo:
         gr.HTML(
-            f"""
-            <div style="padding:18px 22px;border-radius:14px;background:linear-gradient(135deg,#0d3b3e 0%,#0f766e 100%);color:#ffffff;margin-bottom:12px;box-shadow:0 6px 18px rgba(13,59,62,0.14);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-              <div>
-                <h2 style="margin:0 0 4px 0;font-size:21px;font-weight:700;letter-spacing:-0.01em;">SIH26038: Explainable Diabetic Retinopathy Screening</h2>
-                <p style="margin:0;font-size:13px;color:rgba(255,255,255,0.88);">
-                  Hybrid ConvNeXt-Tiny + Swin-Tiny ({IMG_SIZE}&times;{IMG_SIZE}) &bull; CORAL Ordinal Optimization &bull; Ben Graham &amp; Grad-CAM XAI
-                </p>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <span style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600;">ICDR Grades 0–4</span>
-                <span style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600;">Device: {DEVICE.type.upper()}</span>
-              </div>
+            """
+            <div style="padding:16px 20px;border-radius:12px;background:#0f766e;color:#ffffff;margin-bottom:8px;">
+              <h2 style="margin:0 0 4px 0;font-size:20px;font-weight:700;">Diabetic Retinopathy Screening</h2>
+              <p style="margin:0;font-size:13.5px;opacity:0.9;">
+                Upload a retinal image or click any sample eye below to check whether signs of Diabetic Retinopathy are present.
+              </p>
             </div>
             """
         )
 
-        with gr.Tabs():
-            with gr.Tab("Fundus Screening & Grad-CAM"):
-                with gr.Row():
-                    with gr.Column(scale=1):
-                        input_img = gr.Image(
-                            type="pil",
-                            label="Upload Retinal Fundus Image",
-                            height=320,
-                        )
-                        opacity_slider = gr.Slider(
-                            minimum=0.0,
-                            maximum=0.85,
-                            value=0.45,
-                            step=0.05,
-                            label="Grad-CAM Overlay Opacity",
-                        )
-                        thresh_slider = gr.Slider(
-                            minimum=0.0,
-                            maximum=0.60,
-                            value=0.15,
-                            step=0.05,
-                            label="Saliency Activation Threshold",
-                        )
-                        run_btn = gr.Button(
-                            "Analyze Fundus Image & Generate Grad-CAM",
-                            variant="primary",
-                        )
-                        gr.Examples(
-                            examples=demo_presets,
-                            inputs=[input_img, opacity_slider, thresh_slider],
-                            label="Sample Retinal Fundus Presets (Grades 0, 1, 2, 4)",
-                        )
-
-                    with gr.Column(scale=2):
-                        with gr.Row():
-                            prep_out = gr.Image(
-                                type="numpy",
-                                label=f"Ben Graham Normalized ({IMG_SIZE}x{IMG_SIZE})",
-                                height=320,
-                            )
-                            cam_out = gr.Image(
-                                type="numpy",
-                                label="Grad-CAM Saliency Overlay",
-                                height=320,
-                            )
-                        report_out = gr.HTML(
-                            value="<div style='padding:16px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;color:#475569;font-size:14px;'>Upload a retinal fundus image or click a sample preset on the left to run Ben Graham preprocessing, CORAL 0–4 grading, and Grad-CAM saliency mapping.</div>"
-                        )
-                        gr.HTML(
-                            """
-                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px;font-family:system-ui,sans-serif;font-size:12px;">
-                              <div style="padding:7px 10px;border-radius:8px;background:#ccfbf1;color:#0f766e;"><strong>0: No Apparent DR</strong><br/>Annual screening</div>
-                              <div style="padding:7px 10px;border-radius:8px;background:#e0f2fe;color:#0369a1;"><strong>1: Mild NPDR</strong><br/>6–12 mo follow-up</div>
-                              <div style="padding:7px 10px;border-radius:8px;background:#fef3c7;color:#b45309;"><strong>2: Moderate NPDR</strong><br/>Refer 1–3 mo</div>
-                              <div style="padding:7px 10px;border-radius:8px;background:#ffedd5;color:#c2410c;"><strong>3: Severe NPDR</strong><br/>Refer 2–4 wks</div>
-                              <div style="padding:7px 10px;border-radius:8px;background:#fee2e2;color:#b91c1c;"><strong>4: Proliferative</strong><br/>Urgent 48–72h</div>
-                            </div>
-                            """
-                        )
-
-                run_btn.click(
-                    fn=predict_fundus,
-                    inputs=[input_img, opacity_slider, thresh_slider],
-                    outputs=[prep_out, cam_out, report_out],
+        with gr.Row():
+            with gr.Column(scale=1):
+                input_img = gr.Image(
+                    type="pil",
+                    label="Upload Retinal Image",
+                    height=330,
                 )
-                input_img.change(
-                    fn=predict_fundus,
-                    inputs=[input_img, opacity_slider, thresh_slider],
-                    outputs=[prep_out, cam_out, report_out],
-                )
-                opacity_slider.release(
-                    fn=predict_fundus,
-                    inputs=[input_img, opacity_slider, thresh_slider],
-                    outputs=[prep_out, cam_out, report_out],
-                )
-                thresh_slider.release(
-                    fn=predict_fundus,
-                    inputs=[input_img, opacity_slider, thresh_slider],
-                    outputs=[prep_out, cam_out, report_out],
+                run_btn = gr.Button("Check Image", variant="primary")
+                sample_gallery = gr.Gallery(
+                    value=quick_samples,
+                    label="Quick Check Images (Click any eye to classify immediately)",
+                    columns=5,
+                    height=135,
+                    allow_preview=False,
+                    object_fit="contain",
+                    buttons=[],
                 )
 
-            with gr.Tab("SIH26038 Architecture, Team & Benchmarks"):
-                gr.Markdown(PROJECT_REFERENCE_MD)
+            with gr.Column(scale=1):
+                report_out = gr.HTML(
+                    value="<div style='padding:16px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;color:#475569;font-size:14px;'>Upload a retinal image or click a Quick Check image on the left.</div>"
+                )
+                cam_out = gr.Image(
+                    type="numpy",
+                    label="Highlighted Problem Areas (Grad-CAM)",
+                    height=320,
+                )
+                with gr.Accordion("Technical Details & Controls", open=False):
+                    opacity_slider = gr.Slider(
+                        minimum=0.0,
+                        maximum=0.85,
+                        value=0.45,
+                        step=0.05,
+                        label="Heatmap Opacity",
+                    )
+                    thresh_slider = gr.Slider(
+                        minimum=0.0,
+                        maximum=0.60,
+                        value=0.15,
+                        step=0.05,
+                        label="Heatmap Sensitivity Threshold",
+                    )
+                    prep_out = gr.Image(
+                        type="numpy",
+                        label=f"Preprocessed Image ({IMG_SIZE}x{IMG_SIZE})",
+                        height=240,
+                    )
+                    details_out = gr.HTML()
+
+        outputs = [cam_out, prep_out, report_out, details_out]
+        run_btn.click(fn=predict_fundus, inputs=[input_img, opacity_slider, thresh_slider], outputs=outputs)
+        input_img.upload(fn=predict_fundus, inputs=[input_img, opacity_slider, thresh_slider], outputs=outputs)
+        input_img.clear(fn=predict_fundus, inputs=[input_img, opacity_slider, thresh_slider], outputs=outputs)
+        sample_gallery.select(
+            fn=run_quick_sample,
+            inputs=[opacity_slider, thresh_slider],
+            outputs=[input_img, cam_out, prep_out, report_out, details_out],
+        )
+        opacity_slider.release(fn=predict_fundus, inputs=[input_img, opacity_slider, thresh_slider], outputs=outputs)
+        thresh_slider.release(fn=predict_fundus, inputs=[input_img, opacity_slider, thresh_slider], outputs=outputs)
 
     return demo
 

@@ -1,0 +1,130 @@
+{
+  "sample_audits": [
+    {
+      "filename": "grade_0_normal.png",
+      "raw_width": 512,
+      "raw_height": 512,
+      "mean_intensity": 57.81,
+      "std_intensity": 47.37,
+      "laplacian_var": 32.31,
+      "dhash_hex": "70f0f0c0c4f0f070",
+      "accepted": true,
+      "rejection_reasons": [],
+      "ben_graham_roi_mean": 134.23,
+      "ben_graham_roi_std": 35.45,
+      "process_ms": 93.75
+    },
+    {
+      "filename": "grade_1_mild_npdr.png",
+      "raw_width": 512,
+      "raw_height": 512,
+      "mean_intensity": 57.74,
+      "std_intensity": 47.3,
+      "laplacian_var": 33.89,
+      "dhash_hex": "70f0f0c0c4f0f070",
+      "accepted": true,
+      "rejection_reasons": [],
+      "ben_graham_roi_mean": 134.28,
+      "ben_graham_roi_std": 35.59,
+      "process_ms": 26.17
+    },
+    {
+      "filename": "grade_2_moderate_npdr.png",
+      "raw_width": 512,
+      "raw_height": 512,
+      "mean_intensity": 57.6,
+      "std_intensity": 47.42,
+      "laplacian_var": 38.64,
+      "dhash_hex": "70f0e0c0c4f0f070",
+      "accepted": true,
+      "rejection_reasons": [],
+      "ben_graham_roi_mean": 134.52,
+      "ben_graham_roi_std": 37.52,
+      "process_ms": 19.63
+    },
+    {
+      "filename": "grade_3_severe_npdr.png",
+      "raw_width": 512,
+      "raw_height": 512,
+      "mean_intensity": 57.54,
+      "std_intensity": 47.6,
+      "laplacian_var": 45.32,
+      "dhash_hex": "70f0f0c0d4e0f070",
+      "accepted": true,
+      "rejection_reasons": [],
+      "ben_graham_roi_mean": 134.31,
+      "ben_graham_roi_std": 38.93,
+      "process_ms": 20.23
+    },
+    {
+      "filename": "grade_4_proliferative_dr.png",
+      "raw_width": 512,
+      "raw_height": 512,
+      "mean_intensity": 56.79,
+      "std_intensity": 46.68,
+      "laplacian_var": 55.95,
+      "dhash_hex": "70f0f0c0c4e4f070",
+      "accepted": true,
+      "rejection_reasons": [],
+      "ben_graham_roi_mean": 134.27,
+      "ben_graham_roi_std": 40.6,
+      "process_ms": 20.88
+    }
+  ],
+  "sequential_5_images_ms": 460.46,
+  "pool_20_images_ms": 1025.66,
+  "pool_throughput_ips": 19.5,
+  "highres_shape": [
+    2560,
+    2048
+  ],
+  "resize_before_blur_ms": 99.46,
+  "blur_before_resize_ms": 1178.87,
+  "speedup_factor": 11.85,
+  "quality_edge_cases": [
+    {
+      "case": "grade_2_moderate (Valid)",
+      "mean_intensity": 57.596641540527344,
+      "std_intensity": 47.42396554108111,
+      "laplacian_var": 38.63948059082031,
+      "accepted": true,
+      "reasons": []
+    },
+    {
+      "case": "pitch_black (<8 mean)",
+      "mean_intensity": 3.0,
+      "std_intensity": 0.0,
+      "laplacian_var": 0.0,
+      "accepted": false,
+      "reasons": [
+        "Pitch-black / underexposed (mean 3.00 < 8.0)",
+        "Severe defocus / motion blur (Laplacian var 0.00 < 15.0)"
+      ]
+    },
+    {
+      "case": "overexposed (>245 mean)",
+      "mean_intensity": 252.0,
+      "std_intensity": 0.0,
+      "laplacian_var": 0.0,
+      "accepted": false,
+      "reasons": [
+        "Overexposed / saturated (mean 252.00 > 245.0)",
+        "Severe defocus / motion blur (Laplacian var 0.00 < 15.0)"
+      ]
+    },
+    {
+      "case": "severe_defocus (<15 lap)",
+      "mean_intensity": 57.59571075439453,
+      "std_intensity": 44.92730294215947,
+      "laplacian_var": 1.1851959228515625,
+      "accepted": false,
+      "reasons": [
+        "Severe defocus / motion blur (Laplacian var 1.19 < 15.0)"
+      ]
+    }
+  ],
+  "dhash_original": "70f0e0c0c4f0f070",
+  "dhash_near_duplicate": "70f0e0c0c4f0f070",
+  "dhash_hamming_distance": 0,
+  "mask_nonzero_pixels_aligned": 307
+}

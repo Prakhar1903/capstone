@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIH26038 — Fundus Preprocessing Report (Milestone M1)</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --muted: #475569;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --border: #cbd5e1;
+      --bg: #f8fafc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #0d3b3e;
+      color: #ffffff;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+
+    .toolbar button {
+      background: #14b8a6;
+      color: #042f2e;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .page {
+      max-width: 960px;
+      margin: 24px auto 48px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 36px 42px;
+    }
+
+    header.report-head {
+      border-bottom: 3px solid var(--teal);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--teal);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 1.65rem;
+      line-height: 1.25;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 6px 16px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    h2 {
+      margin: 26px 0 10px 0;
+      font-size: 1.18rem;
+      color: var(--teal);
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 5px;
+    }
+
+    h3 {
+      margin: 18px 0 8px 0;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+
+    p, li {
+      font-size: 0.92rem;
+      color: #1e293b;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .kpi-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--teal-soft);
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+      display: block;
+    }
+
+    .kpi-val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--teal);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .formula-box {
+      background: #f1f5f9;
+      border-left: 4px solid var(--teal);
+      padding: 10px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      border-radius: 0 6px 6px 0;
+      margin: 12px 0;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+    }
+
+    th {
+      background: #eef4f7;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pass {
+      color: #0f766e;
+      font-weight: 700;
+    }
+
+    .reject {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
+    figure {
+      margin: 16px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: #ffffff;
+      break-inside: avoid;
+    }
+
+    figure img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 4px;
+    }
+
+    figcaption {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .note-box {
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #ffffff; }
+      .toolbar { display: none; }
+      .page {
+        margin: 0;
+        border: none;
+        border-radius: 0;
+        padding: 12px 16px;
+        max-width: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .page { padding: 20px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>SIH26038</strong> &bull; Milestone M1 Preprocessing Report (Print-Ready)</span>
+    <button type="button" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <article class="page">
+    <header class="report-head">
+      <div class="eyebrow">SIH26038 &bull; Milestone M1 Technical Report</div>
+      <h1>Data Cleaning, High-Throughput Fundus Preprocessing &amp; Lesion Mask Alignment</h1>
+      <div class="meta-grid">
+        <div><strong>Project:</strong> Explainable Diabetic Retinopathy Grading (ICDR 0–4)</div>
+        <div><strong>Module:</strong> Member 1 — Data Engineering &amp; Augmentation</div>
+        <div><strong>Target Resolution:</strong> 384 &times; 384 px (Swin-Tiny + ConvNeXt-Tiny)</div>
+        <div><strong>Source Code:</strong> <code>preprocess_pipeline.py</code> &amp; <code>app.py</code></div>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Executive Summary</h2>
+      <p>
+        Multi-center retinal fundus datasets exhibit wide variation in illumination, circular camera borders, off-center framing,
+        defocus blur, and near-duplicate records. This report specifies and benchmarks the automated Milestone M1 preprocessing pipeline
+        designed to standardize images before Hybrid CNN-Transformer + CORAL ordinal training and Grad-CAM lesion localization.
+      </p>
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <span class="kpi-label">Resize-Before-Blur Speedup</span>
+          <span class="kpi-val">11.85&times;</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">High-Res Per-Frame Latency</span>
+          <span class="kpi-val">99.46 ms</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">4-Core Batch Throughput</span>
+          <span class="kpi-val">19.5 img/s</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Quality &amp; dHash Gate</span>
+          <span class="kpi-val">100% Pass/Reject</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Dataset Cleaning &amp; Leakage Prevention Protocol</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Dataset</th>
+            <th>Benchmark Role</th>
+            <th>Volume</th>
+            <th>Splitting &amp; Cleaning Rule</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>APTOS 2019</strong></td>
+            <td>Primary 5-fold benchmark (target QWK &ge; 0.935)</td>
+            <td class="num">3,662</td>
+            <td>64-bit dHash deduplication to drop duplicate/conflicting grades; stratified 5-fold splits.</td>
+          </tr>
+          <tr>
+            <td><strong>EyePACS</strong></td>
+            <td>Pre-training archive (unified pre-cropped mirror)</td>
+            <td class="num">~88,702</td>
+            <td>Patient-grouped splits so left/right eyes of one patient never cross folds.</td>
+          </tr>
+          <tr>
+            <td><strong>IDRiD</strong></td>
+            <td>Zero-shot grading &amp; pixel-level XAI benchmark</td>
+            <td class="num">516 + 81 masks</td>
+            <td>Identical bounding-box crop &amp; <code>INTER_NEAREST</code> resize on MA/HE/EX/SE binary masks.</td>
+          </tr>
+          <tr>
+            <td><strong>Messidor-2</strong></td>
+            <td>External zero-shot validation</td>
+            <td class="num">1,748</td>
+            <td>Held out from training; processed identically with 384&times;384 Ben Graham pipeline.</td>
+          </tr>
+          <tr>
+            <td><strong>Supplementary</strong></td>
+            <td>Extended masks, quality &amp; literature tables</td>
+            <td>8 archives</td>
+            <td>OIA-DDR, FGADR, e-ophtha, DIARETDB1, BRSET, DeepDRiD, Paraguay DR-FID, Mendeley 13-Class.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="note-box">
+        <strong>Verification Scope:</strong> Empirical latency, quality-filter, and intensity benchmarks in Section 4 were executed directly on
+        the 5 sample fundus frames in <code>sample_images/</code> plus synthesized high-resolution (<code>2560&times;2048</code>) and edge-case failure frames.
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Preprocessing Stages &amp; Mathematical Formulation</h2>
+      <ol>
+        <li><strong>Automated Quality Gate (<code>check_fundus_quality</code>):</strong> Rejects unreadable files, pitch-black frames (<code>mean &lt; 8.0</code>), overexposed frames (<code>mean &gt; 245.0</code>), and severely blurred frames (Laplacian variance <code>&lt; 15.0</code>).</li>
+        <li><strong>Perceptual Deduplication (<code>compute_dhash</code>):</strong> Computes a 64-bit difference hash (<code>9&times;8</code> grayscale gradient) to detect exact and near-duplicate frames.</li>
+        <li><strong>Vectorized Circular Crop (<code>compute_crop_bounds</code>):</strong> Extracts tight retinal bounds <code>[y0:y1, x0:x1]</code> where <code>gray &gt; 7</code> using vectorized NumPy axis projections.</li>
+        <li><strong>Resize Before Blur:</strong> Resizes cropped fundus images to <code>384&times;384</code> (<code>INTER_AREA</code> when downsampling, <code>INTER_CUBIC</code> when upsampling) <em>before</em> Gaussian smoothing, reducing convolution cost quadratically.</li>
+        <li><strong>Ben Graham Color Normalization &amp; ROI Cleanup:</strong> Applies high-pass illumination subtraction and clips outer border ringing outside radius <code>r = 0.48 &times; 384</code>:</li>
+      </ol>
+      <div class="formula-box">
+        I_BG(x, y) = clip( 4 * I_384(x, y) - 4 * GaussianBlur(I_384, sigma = 384 / 30 = 12.8) + 128, 0, 255 )
+      </div>
+
+      <figure>
+        <img src="report_assets/pipeline_stages_strip.png" alt="4-stage retinal preprocessing pipeline strip" />
+        <figcaption>Figure 1. Step-by-step transformation of an off-center 2560&times;2048 fundus frame through circular cropping, 384&times;384 resizing, and Ben Graham normalization.</figcaption>
+      </figure>
+
+      <figure>
+        <img src="report_assets/mask_alignment_check.png" alt="Synchronized lesion mask alignment" />
+        <figcaption>Figure 2. Synchronized binary lesion mask alignment using identical crop bounds and nearest-neighbor interpolation (307 aligned lesion pixels preserved inside the r=0.48 ROI).</figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>4. Measured Benchmarks &amp; Audit Results</h2>
+
+      <h3>4.1 Throughput &amp; Resize-Before-Blur Speedup (2560 &times; 2048 Frame)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Benchmark Configuration</th>
+            <th>Measured Latency</th>
+            <th>Throughput / Speedup</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Unoptimized Blur-Before-Resize (native resolution Gaussian blur)</td>
+            <td class="num">1178.87 ms</td>
+            <td class="num">1.00&times; baseline</td>
+          </tr>
+          <tr>
+            <td><strong>Optimized Resize-Before-Blur (384&times;384 then sigma=12.8)</strong></td>
+            <td class="num"><strong>99.46 ms</strong></td>
+            <td class="num"><strong>11.85&times; faster</strong></td>
+          </tr>
+          <tr>
+            <td>Batch Processing via <code>ProcessPoolExecutor</code> (20 images, 4 workers)</td>
+            <td class="num">1025.66 ms total</td>
+            <td class="num">19.50 images/sec</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>4.2 Sample Suite Audit (Normalized Illumination vs. Lesion Contrast)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Raw Mean / Std</th>
+            <th>Laplacian Var</th>
+            <th>Post-BG ROI Mean</th>
+            <th>Post-BG ROI Std</th>
+            <th>Gate</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>grade_0_normal.png</code></td>
+            <td class="num">57.81 / 47.37</td>
+            <td class="num">32.31</td>
+            <td class="num">134.23</td>
+            <td class="num">35.45</td>
+            <td class="pass">PASS</td>
+          </tr>
+          <tr>
+            <td><code>grade_1_mild_npdr.png</code></td>
+            <td class="num">57.74 / 47.30</td>
+            <td class="num">33.89</td>
+            <td class="num">134.28</td>
+            <td class="num">35.59</td>
+            <td class="pass">PASS</td>
+          </tr>
+          <tr>
+            <td><code>grade_2_moderate_npdr.png</code></td>
+            <td class="num">57.60 / 47.42</td>
+            <td class="num">38.64</td>
+            <td class="num">134.52</td>
+            <td class="num">37.52</td>
+            <td class="pass">PASS</td>
+          </tr>
+          <tr>
+            <td><code>grade_3_severe_npdr.png</code></td>
+            <td class="num">57.54 / 47.60</td>
+            <td class="num">45.32</td>
+            <td class="num">134.31</td>
+            <td class="num">38.93</td>
+            <td class="pass">PASS</td>
+          </tr>
+          <tr>
+            <td><code>grade_4_proliferative_dr.png</code></td>
+            <td class="num">56.79 / 46.68</td>
+            <td class="num">55.95</td>
+            <td class="num">134.27</td>
+            <td class="num">40.60</td>
+            <td class="pass">PASS</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>4.3 Quality Filter &amp; Duplicate Hash Stress Verification</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Stress Case</th>
+            <th>Mean Intensity</th>
+            <th>Laplacian Var</th>
+            <th>Decision</th>
+            <th>Triggered Rule</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>grade_2_moderate (Valid)</code></td>
+            <td class="num">57.60</td>
+            <td class="num">38.64</td>
+            <td class="pass">PASS</td>
+            <td>All thresholds satisfied</td>
+          </tr>
+          <tr>
+            <td><code>pitch_black</code></td>
+            <td class="num">3.00</td>
+            <td class="num">0.00</td>
+            <td class="reject">REJECT</td>
+            <td><code>mean &lt; 8.0</code> &amp; <code>Laplacian &lt; 15.0</code></td>
+          </tr>
+          <tr>
+            <td><code>overexposed</code></td>
+            <td class="num">252.00</td>
+            <td class="num">0.00</td>
+            <td class="reject">REJECT</td>
+            <td><code>mean &gt; 245.0</code> &amp; <code>Laplacian &lt; 15.0</code></td>
+          </tr>
+          <tr>
+            <td><code>severe_defocus</code></td>
+            <td class="num">57.60</td>
+            <td class="num">1.19</td>
+            <td class="reject">REJECT</td>
+            <td><code>Laplacian &lt; 15.0</code></td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <strong>Perceptual dHash Verification:</strong> Comparing <code>grade_2_moderate_npdr.png</code> (<code>70f0e0c0c4f0f070</code>) against a
+        brightness-shifted copy produced an identical hash (<strong>Hamming distance = 0</strong>), confirming duplicate detection robustness.
+      </p>
+
+      <figure>
+        <img src="report_assets/quality_audit_grid.png" alt="Quality gate pass and rejection visual grid" />
+        <figcaption>Figure 3. Automated quality screening: valid Grade 2 frame passes while pitch-black, overexposed, and defocused frames are rejected.</figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>5. Storage &amp; DataLoader Scaling Recommendations</h2>
+      <p>
+        For full EyePACS (~88,702 images) and APTOS 2019 (3,662 images) training, running <code>preprocess_pipeline.py</code> once offline via
+        <code>ProcessPoolExecutor</code> and serializing normalized <code>384&times;384</code> arrays into <strong>HDF5 or WebDataset shards</strong>
+        with <code>DataLoader(num_workers=..., pin_memory=True, persistent_workers=True)</code> removes disk I/O and CPU blur bottlenecks during multi-epoch GPU runs.
+      </p>
+    </section>
+  </article>
+</body>
+</html>
